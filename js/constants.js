@@ -22,8 +22,20 @@ export const STATUS_SHORT_LABELS = {
 };
 
 export const SUBJECT_COLORS = ['#4f46e5', '#e11d74', '#0ea5a4', '#f59e0b', '#16a34a', '#9333ea', '#ef4444', '#0284c7'];
-export const QUICK_START_TIMES = ['08:00', '09:45', '10:30', '12:15', '14:00', '15:45', '17:30'];
-export const DEFAULT_DURATION_MIN = 90;
+// Powtarzanie zajęć przy dodawaniu (przyciski w okienku "Nowe zajęcia")
+export const REPEAT = {
+  NONE: 'none',
+  WEEKLY: 'weekly',
+  MONTHLY: 'monthly',
+  TWO_MONTHS: 'two_months',
+};
+export const REPEAT_OPTIONS = [
+  { value: REPEAT.NONE, label: 'Jednorazowo' },
+  { value: REPEAT.WEEKLY, label: 'Co tydzień' },
+  { value: REPEAT.MONTHLY, label: 'Co miesiąc' },
+  { value: REPEAT.TWO_MONTHS, label: 'Co 2 miesiące' },
+];
+export const MAX_REPEATS = 52;
 
 export const WEEKDAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 // Numery dni w JavaScript (0 = niedziela), w tej samej kolejności co WEEKDAYS.
@@ -32,6 +44,9 @@ export const DEFAULT_VISIBLE_DAYS = WEEKDAY_JS_INDEXES;
 
 export const GOOD_ATTENDANCE = 80;
 export const MIN_ATTENDANCE = 50;
+
+// Wyświetlanie nazw przedmiotów: skrócone (z „…") albo pełne
+export const NAME_DISPLAY = { SHORT: 'short', FULL: 'full' };
 
 export const MAX_SUBJECT_NAME_LENGTH = 150;
 export const MOBILE_NAME_LIMIT = 50;

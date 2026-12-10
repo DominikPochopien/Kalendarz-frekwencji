@@ -64,6 +64,7 @@ const handlers = {
 };
 
 function render(state) {
+  appSection.classList.toggle('names-full', store.showFullNames(state));
   renderCalendar({ titleEl: $('#month-title'), gridEl: $('#calendar') }, state, handlers);
   renderSubjects($('#subjects'), state, { onRemove: handlers.onRemoveSubject });
   refreshOpenDialog(); // jeśli panel dnia jest otwarty, odśwież jego listę
@@ -103,15 +104,23 @@ function bindSettings() {
   const settingsModal = $('#settings-modal');
   const mainModal = $('#modal');
   const overlay = $('#overlay');
-  const applyAll = $('#apply-to-all-months');
-  const applyToggle = $('#apply-toggle');
-  const applyIndicator = $('#apply-indicator');
-  const dayInputs = () => document.querySelectorAll('#settings-days input');
+  const dayButtons = () => document.querySelectorAll('#settings-days .day-toggle');
+  const applyButtons = () => document.querySelectorAll('#apply-choice .segmented__btn');
+  const nameButtons = () => document.querySelectorAll('#name-choice .segmented__btn');
+  let applyAll = true;
+  let nameMode = store.getState().nameDisplay;
 
-  const updateApplyToggle = () => {
-    const monthName = store.getState().month.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
-    applyIndicator.textContent = applyAll.checked ? '(Tak ✓)' : `(Tylko: ${monthName})`;
-    applyToggle.classList.toggle('apply-toggle--on', applyAll.checked);
+  const setPressed = (button, pressed) => {
+    button.classList.toggle('is-on', pressed);
+    button.setAttribute('aria-pressed', String(pressed));
+  };
+
+  const updateApplyChoice = () => {
+    applyButtons().forEach((button) => setPressed(button, (button.dataset.apply === 'all') === applyAll));
+  };
+
+  const updateNameChoice = () => {
+    nameButtons().forEach((button) => setPressed(button, button.dataset.names === nameMode));
   };
 
   $('#btn-settings').onclick = () => {
@@ -122,24 +131,44 @@ function bindSettings() {
     settingsModal.hidden = false;
     overlay.classList.add('open');
 
-    dayInputs().forEach((input) => {
-      input.checked = days.includes(Number(input.value));
-    });
-    // Jeśli ten miesiąc ma własne ustawienie, domyślnie edytujemy tylko jego.
-    applyAll.checked = !store.hasMonthOverride(state);
-    updateApplyToggle();
+    dayButtons().forEach((button) => setPressed(button, days.includes(Number(button.dataset.day))));
+    $('#apply-month-name').textContent = state.month.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+    // Domyślnie zmieniamy tylko bieżący miesiąc; "we wszystkich" użytkownik wybiera sam.
+    applyAll = false;
+    updateApplyChoice();
+
+    nameMode = state.nameDisplay;
+    updateNameChoice();
   };
 
-  applyAll.onchange = updateApplyToggle;
+  dayButtons().forEach((button) => {
+    button.onclick = () => setPressed(button, !button.classList.contains('is-on'));
+  });
+
+  applyButtons().forEach((button) => {
+    button.onclick = () => {
+      applyAll = button.dataset.apply === 'all';
+      updateApplyChoice();
+    };
+  });
+
+  nameButtons().forEach((button) => {
+    button.onclick = () => {
+      nameMode = button.dataset.names;
+      updateNameChoice();
+    };
+  });
 
   $('#btn-save-settings').onclick = () => {
-    const selected = Array.from(dayInputs())
-      .filter((input) => input.checked)
-      .map((input) => Number(input.value));
+    const selected = Array.from(dayButtons())
+      .filter((button) => button.classList.contains('is-on'))
+      .map((button) => Number(button.dataset.day));
 
     if (selected.length === 0) return alert('Wybierz chociaż jeden dzień!');
 
-    safely(() => store.setVisibleDays(selected, { allMonths: applyAll.checked }));
+    store.setNameDisplay(nameMode);
+
+    safely(() => store.setVisibleDays(selected, { allMonths: applyAll }));
     overlay.classList.remove('open');
     settingsModal.hidden = true;
     mainModal.hidden = false;

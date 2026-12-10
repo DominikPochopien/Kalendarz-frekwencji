@@ -8,9 +8,6 @@ const unwrap = ({ data, error }) => {
   return data;
 };
 
-// Postgres zwraca czas jako "10:30:00" - przycinamy do "10:30".
-const normalizeClass = (c) => ({ ...c, start_time: c.start_time.slice(0, 5), end_time: c.end_time?.slice(0, 5) ?? null });
-
 export const authApi = {
   getSession: async () => (await client.auth.getSession()).data.session,
   signIn: (email, password) => client.auth.signInWithPassword({ email, password }).then(unwrap),
@@ -25,8 +22,8 @@ export const subjectsApi = {
 };
 
 export const classesApi = {
-  list: () => client.from('classes').select().order('date').order('start_time').then(unwrap).then((rows) => rows.map(normalizeClass)),
-  addMany: (rows) => client.from('classes').insert(rows).select().then(unwrap).then((r) => r.map(normalizeClass)),
+  list: () => client.from('classes').select().order('date').then(unwrap),
+  addMany: (rows) => client.from('classes').insert(rows).select().then(unwrap),
   setStatus: (id, status) => client.from('classes').update({ status }).eq('id', id).then(unwrap),
   remove: (id) => client.from('classes').delete().eq('id', id).then(unwrap),
 };

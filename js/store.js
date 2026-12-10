@@ -1,8 +1,18 @@
 import { subjectsApi, classesApi, profileApi } from './api.js';
-import { DEFAULT_VISIBLE_DAYS, STATUS } from './constants.js';
-import { addDays, fromDateKey, toDateKey, toMonthKey } from './utils.js';
+import { DEFAULT_VISIBLE_DAYS, NAME_DISPLAY, REPEAT, STATUS } from './constants.js';
+import { addDays, addMonths, fromDateKey, toDateKey, toMonthKey } from './utils.js';
 
 const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
+
+// Sposób wyświetlania nazw przedmiotów - zapamiętywany na tym urządzeniu (localStorage).
+const NAME_DISPLAY_KEY = 'nameDisplay';
+function readNameDisplay() {
+  try {
+    return localStorage.getItem(NAME_DISPLAY_KEY) === NAME_DISPLAY.FULL ? NAME_DISPLAY.FULL : NAME_DISPLAY.SHORT;
+  } catch {
+    return NAME_DISPLAY.SHORT;
+  }
+}
 
 const state = {
   subjects: [],
@@ -10,6 +20,7 @@ const state = {
   month: startOfMonth(new Date()),
   visibleDays: [...DEFAULT_VISIBLE_DAYS], // ustawienie dla wszystkich miesięcy (0 = niedziela)
   monthOverrides: {},                     // wyjątki: { "2026-10": [1, 2, 3] }
+  nameDisplay: readNameDisplay(),         // 'short' (z trzema kropkami) albo 'full'
 };
 const listeners = new Set();
 
@@ -17,8 +28,20 @@ export const getState = () => state;
 export const subscribe = (fn) => listeners.add(fn);
 const notify = () => listeners.forEach((fn) => fn(state));
 
+// --- Pełne lub skrócone nazwy przedmiotów ---
+export const showFullNames = (s = state) => s.nameDisplay === NAME_DISPLAY.FULL;
+
+export function setNameDisplay(mode) {
+  state.nameDisplay = mode === NAME_DISPLAY.FULL ? NAME_DISPLAY.FULL : NAME_DISPLAY.SHORT;
+  try {
+    localStorage.setItem(NAME_DISPLAY_KEY, state.nameDisplay);
+  } catch {
+    // brak dostępu do localStorage - ustawienie działa do odświeżenia strony
+  }
+  notify();
+}
+
 // --- Widoczne dni tygodnia ---
-export const hasMonthOverride = (s = state, month = s.month) => toMonthKey(month) in s.monthOverrides;
 export const visibleDaysOf = (s = state, month = s.month) => s.monthOverrides[toMonthKey(month)] ?? s.visibleDays;
 
 export async function setVisibleDays(days, { allMonths }) {
@@ -35,8 +58,7 @@ export async function setVisibleDays(days, { allMonths }) {
 // --- Zajęcia jednego dnia (posortowane po godzinie) ---
 export const classesOfDay = (dateKey) =>
   state.classes
-    .filter((c) => c.date === dateKey)
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+    .filter((c) => c.date === dateKey);
 
 // --- Dane ---
 export async function load() {
@@ -75,13 +97,20 @@ export async function removeSubject(id) {
   notify();
 }
 
-export async function addClassSeries({ subjectId, date, start, end, repeatWeeks }) {
+// Data i-tego wystąpienia zajęć (i = 0 to pierwsze zajęcia).
+// Liczymy zawsze od pierwszej daty, żeby np. 31. dzień nie "przesuwał się" po krótkim miesiącu.
+function nthOccurrence(first, repeat, i) {
+  if (repeat === REPEAT.WEEKLY) return addDays(first, i * 7);
+  if (repeat === REPEAT.MONTHLY) return addMonths(first, i);
+  if (repeat === REPEAT.TWO_MONTHS) return addMonths(first, i * 2);
+  return first;
+}
+
+export async function addClassSeries({ subjectId, date, repeat, repeatCount }) {
   const first = fromDateKey(date);
-  const rows = Array.from({ length: repeatWeeks + 1 }, (_, week) => ({
+  const rows = Array.from({ length: repeatCount + 1 }, (_, i) => ({
     subject_id: subjectId,
-    date: toDateKey(addDays(first, week * 7)),
-    start_time: start,
-    end_time: end,
+    date: toDateKey(nthOccurrence(first, repeat, i)),
     status: STATUS.PLANNED,
   }));
   state.classes.push(...(await classesApi.addMany(rows)));

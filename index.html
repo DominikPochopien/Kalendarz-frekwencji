@@ -47,7 +47,7 @@
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
-        <button id="sign-out" class="btn">Wyloguj się</button>
+        <button id="sign-out" class="btn btn--logout">Wyloguj się</button>
       </header>
 
       <!-- Kalendarz -->
@@ -64,7 +64,7 @@
     </div>
 
     <!-- Panel boczny z przedmiotami -->
-    <aside class="card">
+    <aside class="card subjects-panel">
       <h3>Przedmioty</h3>
       <div id="subjects"></div>
       <button id="add-subject" class="btn btn--primary btn--block">+ Dodaj przedmiot</button>
@@ -79,28 +79,39 @@
     
     <!-- Okienko ustawień (zębatka) -->
     <div id="settings-modal" class="modal" hidden>
-      <h3 style="margin-bottom: 4px;">Ustawienia</h3>
-      <p style="font-size: 12px; font-weight: 600; margin: 0 0 4px;">Wyświetlanie kalendarza</p>
-      <p style="font-size: 11px; color: var(--muted); margin: 0 0 16px;">Zaznacz dni tygodnia, które mają być widoczne:</p>
-      
-      <!-- Siatka dwukolumnowa na dni -->
-      <div id="settings-days" class="settings-grid">
-        <label class="checkbox-row">Poniedziałek <input type="checkbox" value="1"></label>
-        <label class="checkbox-row">Piątek <input type="checkbox" value="5"></label>
-        <label class="checkbox-row">Wtorek <input type="checkbox" value="2"></label>
-        <label class="checkbox-row">Sobota <input type="checkbox" value="6"></label>
-        <label class="checkbox-row">Środa <input type="checkbox" value="3"></label>
-        <label class="checkbox-row">Niedziela <input type="checkbox" value="0"></label>
-        <label class="checkbox-row">Czwartek <input type="checkbox" value="4"></label>
+      <h3 class="settings__title">Ustawienia</h3>
+      <p class="settings__label">Wyświetlanie kalendarza</p>
+      <p class="settings__hint">Kliknij dni tygodnia, które mają być widoczne:</p>
+
+      <!-- Przyciski dni tygodnia (wciśnięty = widoczny) -->
+      <div id="settings-days" class="day-toggles">
+        <button type="button" class="day-toggle" data-day="1" title="Poniedziałek">Pn</button>
+        <button type="button" class="day-toggle" data-day="2" title="Wtorek">Wt</button>
+        <button type="button" class="day-toggle" data-day="3" title="Środa">Śr</button>
+        <button type="button" class="day-toggle" data-day="4" title="Czwartek">Cz</button>
+        <button type="button" class="day-toggle" data-day="5" title="Piątek">Pt</button>
+        <button type="button" class="day-toggle" data-day="6" title="Sobota">Sb</button>
+        <button type="button" class="day-toggle" data-day="0" title="Niedziela">Nd</button>
       </div>
 
-      <!-- Przełącznik "zastosuj we wszystkich miesiącach" -->
-      <label style="display: block; margin-top: 16px; padding: 12px; border: 2px solid #0ea5e9; border-radius: 8px; text-align: center; cursor: pointer; color: #0ea5e9; font-weight: 500; font-size: 12px; transition: background 0.2s;">
-        <input type="checkbox" id="apply-to-all-months" checked style="display: none;">
-        Czy zastosować to ustawienie we wszystkich miesiącach? <span id="apply-indicator" style="font-weight: bold;">(Tak ✓)</span>
-      </label>
+      <!-- Wybór: zastosować we wszystkich miesiącach czy tylko w bieżącym -->
+      <p class="settings__label settings__question">Czy zastosować to ustawienie w innych miesiącach?</p>
+      <div id="apply-choice" class="segmented">
+        <button type="button" class="segmented__btn" data-apply="all">Tak, we wszystkich</button>
+        <button type="button" class="segmented__btn" data-apply="month">Nie, tylko <span id="apply-month-name"></span></button>
+      </div>
 
-      <div style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;">
+      <!-- Wybór: pełne nazwy przedmiotów czy skrócone z trzema kropkami -->
+      <div class="settings__section">
+        <p class="settings__label">Nazwy przedmiotów</p>
+        <p class="settings__hint">Jak wyświetlać długie nazwy w kalendarzu i na liście przedmiotów:</p>
+        <div id="name-choice" class="segmented">
+          <button type="button" class="segmented__btn" data-names="short">Skrócone…</button>
+          <button type="button" class="segmented__btn" data-names="full">Pełne</button>
+        </div>
+      </div>
+
+      <div class="settings__footer">
         <button id="btn-save-settings" class="btn btn--primary btn--block">Zapisz</button>
       </div>
     </div>

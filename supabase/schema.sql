@@ -15,8 +15,6 @@ create table public.classes (
   user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
   subject_id uuid not null references public.subjects(id) on delete cascade,
   date       date not null,
-  start_time time not null,
-  end_time   time,
   status     text not null default 'planned'
              check (status in ('planned', 'present', 'absent', 'cancelled', 'no_check'))
 );

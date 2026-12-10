@@ -1,16 +1,16 @@
 import { GOOD_ATTENDANCE, MIN_ATTENDANCE } from '../constants.js';
-import { attendanceStats } from '../store.js';
+import { attendanceStats, showFullNames } from '../store.js';
 
-// Podsumowanie pod paskiem: "Wszystkie" w pierwszym rzędzie, niżej dwie kolumny
+// Podsumowanie pod paskiem: emotka + liczba w jednym rzędzie (pełna nazwa w podpowiedzi po najechaniu)
 function statsHtml(stats) {
   return [
-    ['Wszystkie', stats.total, 'subject__stat--wide'],
-    ['Obecność', stats.present],
-    ['Bez sprawdzania', stats.noCheck],
-    ['Nieobecność', stats.absent],
-    ['Odwołane', stats.cancelled],
+    ['📚', 'Wszystkie zajęcia', stats.total],
+    ['✅', 'Obecność', stats.present],
+    ['❌', 'Nieobecność', stats.absent],
+    ['👀', 'Brak sprawdzenia', stats.noCheck],
+    ['🚫', 'Brak zajęć (odwołane)', stats.cancelled],
   ]
-    .map(([label, value, extraClass = '']) => `<span class="subject__stat ${extraClass}">${label}: <b>${value}</b></span>`)
+    .map(([icon, label, value]) => `<span class="subject__stat" title="${label}" aria-label="${label}: ${value}">${icon} <b>${value}</b></span>`)
     .join('');
 }
 
@@ -23,13 +23,12 @@ export function renderSubjects(container, state, handlers) {
   container.innerHTML = '';
   state.subjects.forEach((subject) => {
     const stats = attendanceStats(subject.id);
-    const hasData = stats.percent !== null;
-    let toneClass = '';
-    if (hasData) {
-      if (stats.percent >= GOOD_ATTENDANCE) toneClass = 'is-good';
-      else if (stats.percent >= MIN_ATTENDANCE) toneClass = 'is-mid';
-      else toneClass = 'is-bad';
-    }
+    // Bez zaznaczonych zajęć nie ma jeszcze nieobecności, więc startujemy od maksymalnej obecności (100%)
+    const percent = stats.percent ?? 100;
+    let toneClass;
+    if (percent >= GOOD_ATTENDANCE) toneClass = 'is-good';
+    else if (percent >= MIN_ATTENDANCE) toneClass = 'is-mid';
+    else toneClass = 'is-bad';
 
     const card = document.createElement('div');
     card.className = `subject ${toneClass}`;
@@ -41,18 +40,21 @@ export function renderSubjects(container, state, handlers) {
       <div class="subject__head">
         <strong></strong>
         <div>
-          <span class="subject__percent">${hasData ? stats.percent + '%' : '–'}</span>
+          <span class="subject__percent">${percent}%</span>
           <button class="subject__remove" aria-label="Usuń">🗑</button>
         </div>
       </div>
-      <div class="progress"><div class="progress__bar" style="width: ${hasData ? stats.percent : 0}%"></div></div>
+      <div class="progress"><div class="progress__bar" style="width: ${percent}%"></div></div>
       <div class="subject__meta">${statsHtml(stats)}</div>
     `;
 
     const nameEl = card.querySelector('strong');
     nameEl.textContent = subject.name;
-    nameEl.title = 'Kliknij, aby zwinąć lub rozwinąć nazwę';
-    nameEl.onclick = () => card.classList.toggle('subject--expanded');
+    // W trybie skróconym kliknięcie rozwija pojedynczą nazwę; w trybie pełnym nie jest potrzebne.
+    if (!showFullNames(state)) {
+      nameEl.title = 'Kliknij, aby zwinąć lub rozwinąć nazwę';
+      nameEl.onclick = () => card.classList.toggle('subject--expanded');
+    }
     card.querySelector('.subject__remove').onclick = () => handlers.onRemove(subject.id);
     container.appendChild(card);
   });

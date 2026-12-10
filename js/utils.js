@@ -26,11 +26,9 @@ export function addDays(date, days) {
   return result;
 }
 
-// --- Godziny ---
-export function addMinutes(time, minutes) {
-  const [h, m] = time.split(':').map(Number);
-  const total = (h * 60 + m + minutes) % 1440;
-  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+// Ten sam dzień miesiąca N miesięcy później; jeśli go nie ma (np. 31 listopada),
+// bierzemy ostatni dzień tamtego miesiąca.
+export function addMonths(date, months) {
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
+  return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay));
 }
-
-export const formatRange = (c) => (c.end_time ? `${c.start_time}–${c.end_time}` : c.start_time);

@@ -1,8 +1,8 @@
 import {
-  DEFAULT_DURATION_MIN, MAX_SUBJECT_NAME_LENGTH, QUICK_START_TIMES,
+  MAX_REPEATS, MAX_SUBJECT_NAME_LENGTH, REPEAT, REPEAT_OPTIONS,
   STATUS, STATUS_OPTIONS, STATUS_SHORT_LABELS, SUBJECT_COLORS,
 } from '../constants.js';
-import { $, addMinutes, escapeHtml, formatRange, fromDateKey } from '../utils.js';
+import { $, escapeHtml, fromDateKey } from '../utils.js';
 
 const overlay = $('#overlay');
 const modal = $('#modal');
@@ -30,34 +30,36 @@ function show(html) {
 
 export function openAddClassDialog({ date, subjects, onSave, onCancel }) {
   const options = subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
-  const quick = QUICK_START_TIMES.map((t) => `<button type="button" class="btn btn--small" data-time="${t}">${t}</button>`).join('');
+  const repeatButtons = REPEAT_OPTIONS.map(
+    ({ value, label }) => `<button type="button" class="btn" data-repeat="${value}">${label}</button>`,
+  ).join('');
   show(`
     <h3>Nowe zajęcia</h3>
     <label class="field">Przedmiot<select id="f-subject">${options}</select></label>
     <label class="field">Data<input type="date" id="f-date" value="${date}"></label>
-    <div class="row">
-      <label class="field">Początek<input type="time" id="f-start" value="10:30"></label>
-      <label class="field">Koniec<input type="time" id="f-end" value="12:00"></label>
-    </div>
-    <div class="row row--fixed" id="quick-times">${quick}</div>
-    <label class="field">Powtarzaj co tydzień (dodatkowe tygodnie, 0 = jednorazowo)
-      <input type="number" id="f-repeat" min="0" max="52" value="0">
+    <div class="field">Powtarzanie</div>
+    <div class="repeat-options" id="f-repeat-options">${repeatButtons}</div>
+    <label class="field" id="f-count-field" hidden>Ile razy powtórzyć (nie licząc pierwszych zajęć)
+      <input type="number" id="f-count" min="1" max="${MAX_REPEATS}" value="1">
     </label>
-    <div class="row"><button class="btn" id="f-cancel">Anuluj</button><button class="btn btn--primary" id="f-save">Zapisz</button></div>`);
+    <div class="row modal__actions">
+      <button class="btn btn--cancel" id="f-cancel">Anuluj</button>
+      <button class="btn btn--save" id="f-save">Zapisz</button>
+    </div>`);
 
-  const start = $('#f-start', modal);
-  const end = $('#f-end', modal);
-  let endEdited = false;
-  const syncEnd = () => {
-    if (!endEdited && start.value) end.value = addMinutes(start.value, DEFAULT_DURATION_MIN);
+  // Wybrany przycisk powtarzania wygląda jak "Zapisz" (wypełniony kolorem).
+  let repeat = REPEAT.NONE;
+  const countField = $('#f-count-field', modal);
+  const paintRepeat = () => {
+    modal.querySelectorAll('[data-repeat]').forEach((b) => b.classList.toggle('btn--primary', b.dataset.repeat === repeat));
+    countField.hidden = repeat === REPEAT.NONE;
   };
 
-  end.addEventListener('input', () => (endEdited = true));
-  start.addEventListener('input', syncEnd);
-  $('#quick-times', modal).addEventListener('click', (e) => {
-    if (!e.target.dataset.time) return;
-    start.value = e.target.dataset.time;
-    syncEnd();
+  $('#f-repeat-options', modal).addEventListener('click', (e) => {
+    const button = e.target.closest('[data-repeat]');
+    if (!button) return;
+    repeat = button.dataset.repeat;
+    paintRepeat();
   });
   $('#f-cancel', modal).onclick = () => {
     closeDialog();
@@ -65,17 +67,19 @@ export function openAddClassDialog({ date, subjects, onSave, onCancel }) {
   };
   $('#f-save', modal).onclick = () => {
     const day = $('#f-date', modal).value;
-    if (!day || !start.value) return;
+    if (!day) return;
+    const count = Math.min(MAX_REPEATS, Math.max(1, Number($('#f-count', modal).value) || 1));
     const data = {
       subjectId: $('#f-subject', modal).value,
       date: day,
-      start: start.value,
-      end: end.value || null,
-      repeatWeeks: Math.min(52, Math.max(0, Number($('#f-repeat', modal).value) || 0)),
+      repeat,
+      repeatCount: repeat === REPEAT.NONE ? 0 : count,
     };
     closeDialog();
     onSave(data);
   };
+
+  paintRepeat();
 }
 
 function dayItemHtml({ cls, subject }) {
@@ -86,7 +90,6 @@ function dayItemHtml({ cls, subject }) {
     <div class="day-item" data-id="${cls.id}" style="--color:${subject.color}">
       <div class="day-item__head">
         <div class="day-item__info">
-          <div class="day-item__time">${formatRange(cls)}</div>
           <div class="day-item__name">${escapeHtml(subject.name)}</div>
         </div>
         <button class="btn btn--small btn--ghost" data-action="delete" aria-label="Usuń zajęcia" title="Usuń zajęcia">🗑</button>
@@ -144,7 +147,7 @@ export function openStatusDialog({ cls, subject, onStatus, onDelete }) {
   ).join('');
   show(`
     <h3>${escapeHtml(subject.name)}</h3>
-    <div class="modal__subtitle">${cls.date} · ${formatRange(cls)}</div>
+    <div class="modal__subtitle">${cls.date}</div>
     <div class="status-list" id="status-list">${buttons}</div>
     <div class="row">
       <button class="btn" id="s-reset">Cofnij do „zaplanowane"</button>

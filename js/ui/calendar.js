@@ -1,6 +1,6 @@
 import { MOBILE_NAME_LIMIT, WEEKDAY_JS_INDEXES, WEEKDAYS } from '../constants.js';
-import { visibleDaysOf } from '../store.js';
-import { addDays, formatRange, isMobile, toDateKey, truncate } from '../utils.js';
+import { showFullNames, visibleDaysOf } from '../store.js';
+import { addDays, isMobile, toDateKey, truncate } from '../utils.js';
 
 // Wszystkie dni siatki miesiąca (pełne tygodnie od poniedziałku do niedzieli).
 function monthGridDays(month) {
@@ -19,10 +19,10 @@ function createElement(tag, className, text) {
 }
 
 // Kafelek nie ma własnej obsługi kliknięcia: kliknięcie "przechodzi" do dnia i otwiera panel dnia.
-function createChip(cls, subject) {
-  const label = isMobile() ? truncate(subject.name, MOBILE_NAME_LIMIT) : subject.name;
+function createChip(cls, subject, fullNames) {
+  const label = isMobile() && !fullNames ? truncate(subject.name, MOBILE_NAME_LIMIT) : subject.name;
   const chip = createElement('div', `chip chip--${cls.status}`, label);
-  chip.title = `${formatRange(cls)} ${subject.name}`;
+  chip.title = subject.name;
   chip.style.setProperty('--color', subject.color);
   return chip;
 }
@@ -36,12 +36,10 @@ function createDay(date, month, classesOfDay, subjects, handlers) {
   ];
   const day = createElement('div', classNames.filter(Boolean).join(' '));
   day.append(createElement('div', 'day__number', date.getDate()));
-  classesOfDay
-    .sort((a, b) => a.start_time.localeCompare(b.start_time))
-    .forEach((cls) => {
-      const subject = subjects.find((s) => s.id === cls.subject_id);
-      if (subject) day.append(createChip(cls, subject));
-    });
+  classesOfDay.forEach((cls) => {
+    const subject = subjects.find((s) => s.id === cls.subject_id);
+    if (subject) day.append(createChip(cls, subject, handlers.fullNames));
+  });
   day.addEventListener('click', () => handlers.onDayClick(key));
   return day;
 }
@@ -54,6 +52,7 @@ export function renderCalendar({ titleEl, gridEl }, state, handlers) {
 
   // Dni tygodnia widoczne w tym miesiącu (ustawienie ogólne albo wyjątek dla miesiąca)
   const allowedDays = visibleDaysOf(state);
+  handlers = { ...handlers, fullNames: showFullNames(state) };
 
   const headers = WEEKDAYS
     .filter((_, i) => allowedDays.includes(WEEKDAY_JS_INDEXES[i]))
